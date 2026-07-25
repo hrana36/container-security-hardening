@@ -1,0 +1,21 @@
+# Multi-stage hardened Dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+COPY . .
+
+# Hardened Runtime Stage
+FROM alpine:3.19
+RUN apk add --no-cache nodejs
+WORKDIR /app
+
+# Create unprivileged non-root user
+RUN addgroup -g 10001 -S appgroup && \
+    adduser -u 10001 -S appuser -G appgroup
+
+COPY --from=builder /app /app
+USER appuser:appgroup
+
+EXPOSE 3000
+CMD ["node", "server.js"]
